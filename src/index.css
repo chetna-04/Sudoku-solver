@@ -4,4 +4,8 @@
   .text-solved-digit {
     color: #335bb0;
   }
+  .text-primary-color {
+    color: #0A1E39;
+    /* #0A1E39, #030724 */
+  }
 }

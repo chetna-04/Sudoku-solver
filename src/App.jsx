@@ -1,16 +1,16 @@
-// src/App.jsx
 import { useState } from "react";
 
 export default function SudokuSolver() {
   const emptyGrid = () => Array.from({ length: 9 }, () => Array(9).fill(0));
 
-  const [grid, setGrid] = useState(emptyGrid());      // what is shown
-  const [userGrid, setUserGrid] = useState(emptyGrid()); // what user initially entered
+  const [grid, setGrid] = useState(emptyGrid());
+  const [userGrid, setUserGrid] = useState(emptyGrid());
   const [message, setMessage] = useState("");
   const [isSolved, setIsSolved] = useState(false);
+  const [selectedCell, setSelectedCell] = useState({ row: 0, col: 0 });
 
   const handleChange = (r, c, value) => {
-    if (isSolved) setIsSolved(false); // editing after solve
+    if (isSolved) setIsSolved(false);
 
     const v = value === "" ? 0 : Math.max(0, Math.min(9, Number(value)));
 
@@ -26,7 +26,37 @@ export default function SudokuSolver() {
       return copy;
     });
 
-    setMessage(""); // clear any old “Solved” / error text
+    setMessage("");
+  };
+
+  const handleCellFocus = (r, c) => {
+    setSelectedCell({ row: r, col: c });
+  };
+
+  const handleKeyDown = (e, r, c) => {
+    if (
+      e.key !== "ArrowUp" &&
+      e.key !== "ArrowDown" &&
+      e.key !== "ArrowLeft" &&
+      e.key !== "ArrowRight"
+    ) {
+      return;
+    }
+
+    e.preventDefault();
+    let nr = r;
+    let nc = c;
+
+    if (e.key === "ArrowUp") nr = Math.max(0, r - 1);
+    if (e.key === "ArrowDown") nr = Math.min(8, r + 1);
+    if (e.key === "ArrowLeft") nc = Math.max(0, c - 1);
+    if (e.key === "ArrowRight") nc = Math.min(8, c + 1);
+
+    setSelectedCell({ row: nr, col: nc });
+
+    const nextId = `cell-${nr}-${nc}`;
+    const el = document.getElementById(nextId);
+    if (el) el.focus();
   };
 
   const isValidPlacement = (g, row, col, val) => {
@@ -79,10 +109,9 @@ export default function SudokuSolver() {
   };
 
   const handleSolve = () => {
-    setMessage("Solving...");
     setIsSolved(false);
 
-    // basic validation
+    // validate current grid
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
         const v = grid[r][c];
@@ -96,7 +125,7 @@ export default function SudokuSolver() {
     const clone = grid.map((row) => row.slice());
     const solved = solveBacktrack(clone);
     if (solved) {
-      setGrid(solved);      // show solution in the SAME grid
+      setGrid(solved);
       setIsSolved(true);
       setMessage("Solved — blue numbers are filled by the solver.");
     } else {
@@ -110,6 +139,7 @@ export default function SudokuSolver() {
     setGrid(emptyGrid());
     setUserGrid(emptyGrid());
     setIsSolved(false);
+    setSelectedCell({ row: 0, col: 0 });
     setMessage("");
   };
 
@@ -127,84 +157,103 @@ export default function SudokuSolver() {
       [0, 4, 0, 0, 5, 0, 0, 3, 6],
       [7, 0, 3, 0, 1, 8, 0, 0, 0],
     ];
-  setGrid(sample);
-  setUserGrid(sample);
-  setIsSolved(false);
-  setMessage("Sample puzzle loaded.");
+    setGrid(sample);
+    setUserGrid(sample);
+    setIsSolved(false);
+    setSelectedCell({ row: 0, col: 0 });
+    setMessage("Sample puzzle loaded.");
   };
 
   const renderGrid = (g, editable = true) => (
-  <div className="inline-grid grid-cols-9 bg-white">
-    {g.map((row, r) =>
-      row.map((val, c) => {
-        const isUserCell = userGrid[r][c] !== 0;
-        const displayVal = val === 0 ? "" : val;
+    <div className="inline-grid grid-cols-9 bg-white">
+      {g.map((row, r) =>
+        row.map((val, c) => {
+          const isUserCell = userGrid[r][c] !== 0;
+          const displayVal = val === 0 ? "" : val;
 
-        // base: only top + left borders draw the internal lines
-        let cellClasses =
-          "w-10 h-10 md:w-11 md:h-11 flex items-center justify-center text-3xl " +
-          "border border-gray-400 border-b-0 border-r-0";
+          const hasConflict =
+            val !== 0 && !isValidPlacement(grid, r, c, val);
 
-        // thick 3x3 box lines (top)
-        if (r === 0 || r === 3 || r === 6) {
-          cellClasses += " border-t-2 border-t-gray-700";
-        }
+          const isSelected =
+            selectedCell &&
+            selectedCell.row === r &&
+            selectedCell.col === c;
 
-        // thick 3x3 box lines (left)
-        if (c === 0 || c === 3 || c === 6) {
-          cellClasses += " border-l-2 border-l-gray-700";
-        }
+          const inSelectedRowOrCol =
+            selectedCell &&
+            (selectedCell.row === r || selectedCell.col === c);
 
-        // outer bottom border (only last row)
-        if (r === 8) {
-          cellClasses += " border-b-2 border-b-gray-700";
-        }
+          let cellClasses =
+            "w-10 h-10 md:w-11 md:h-11 flex items-center justify-center text-xl " +
+            "bg-slate-50 border border-slate-400 border-b-0 border-r-0";
 
-        // outer right border (only last col)
-        if (c === 8) {
-          cellClasses += " border-r-2 border-r-gray-700";
-        }
+          // 3x3 box + outer borders (side-specific colors)
+          if (r === 0 || r === 3 || r === 6) {
+            cellClasses += " border-t-3 border-t-slate-700";
+          }
+          if (c === 0 || c === 3 || c === 6) {
+            cellClasses += " border-l-3 border-l-slate-700";
+          }
+          if (r === 8) {
+            cellClasses += " border-b-3 border-b-slate-700";
+          }
+          if (c === 8) {
+            cellClasses += " border-r-3 border-r-slate-700";
+          }
 
-        if (editable) {
-          // editing mode: inputs
-          return (
-            <input
-              key={`${r}-${c}`}
-              inputMode="numeric"
-              maxLength={1}
-              value={displayVal}
-              onChange={(e) => handleChange(r, c, e.target.value)}
-              className={
-                cellClasses +
-                " text-center outline-none focus:bg-blue-100"
-              }
-            />
-          );
-        } else {
-          // solved mode: read-only, user vs solver colors
-          const textColor = isUserCell
-            ? "text-gray-600 font-normal"
-            : "text-solved-digit font-normal";
-          return (
-            <div key={`${r}-${c}`} className={`${cellClasses} ${textColor}`}>
-              {displayVal}
-            </div>
-          );
-        }
-      })
-    )}
-  </div>
-);
+          // visual states
+          if (hasConflict) {
+            cellClasses += " bg-rose-300 border-rose-800 text-rose-700";
+          } else if (isSelected) {
+            cellClasses += " bg-blue-800 border-blue-400";
+          } else if (inSelectedRowOrCol) {
+            cellClasses += " bg-blue-100";
+          }
+
+          if (editable) {
+            return (
+              <input
+                key={`${r}-${c}`}
+                id={`cell-${r}-${c}`}
+                inputMode="numeric"
+                maxLength={1}
+                value={displayVal}
+                onChange={(e) => handleChange(r, c, e.target.value)}
+                onFocus={() => handleCellFocus(r, c)}
+                onKeyDown={(e) => handleKeyDown(e, r, c)}
+                className={
+                  cellClasses +
+                  " text-center outline-none focus:bg-blue-50"
+                }
+              />
+            );
+          } else {
+            const textColor = isUserCell
+              ? "text-slate-800 font-medium"
+              : "text-solved-digit font-medium";
+            return (
+              <div
+                key={`${r}-${c}`}
+                className={`${cellClasses} ${textColor}`}
+              >
+                {displayVal}
+              </div>
+            );
+          }
+        })
+      )}
+    </div>
+  );
 
   return (
-    <div className="min-h-screen flex items-start justify-center p-4 md:p-6 bg-gradient-to-b from-sky-50 to-white">
-      <div className="w-full max-w-4xl bg-white rounded-2xl shadow-lg p-4 md:p-6 border border-gray-200">
-        <h1 className="text-2xl md:text-3xl font-semibold mb-2">
-          Sudoku Solver — Starter
+    <div className="min-h-screen flex items-start justify-center p-4 md:p-6 bg-[url('/src/assets/star-pastel.jpg')] bg-slate-950">
+      <div className="w-full max-w-4xl bg-blue-200/50 backdrop-blur-[3px] rounded-3xl shadow-2xl p-6 md:p-8 border border-slate-500">
+        <h1 className="text-2xl md:text-4xl font-bold text-primary-color mb-2">
+          Sudoku Solver
         </h1>
-        <p className="text-sm text-gray-600 mb-4">
-          Enter numbers (1–9) or load the sample. Click{" "}
-          <strong>Solve</strong> to run a backtracking solver.
+        <p className="text-normal font-semibold text-white mb-4">
+          Enter a puzzle to solve or load the sample and click{" "}
+          <strong>Solve</strong>.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -214,38 +263,34 @@ export default function SudokuSolver() {
 
             <div className="flex flex-wrap gap-2 mt-1">
               <button
-                className="px-3 py-1.5 rounded bg-blue-600 text-white text-sm hover:bg-blue-700"
+                className="px-3 py-1.5 rounded bg-blue-500 text-sm font-normal text-white hover:bg-sky-700"
                 onClick={handleSolve}
               >
                 Solve
               </button>
               <button
-                className="px-3 py-1.5 rounded bg-gray-200 text-sm hover:bg-gray-300"
+                className="px-3 py-1.5 rounded bg-slate-300 text-sm font-normal text-slate-900 hover:bg-slate-400"
                 onClick={handleFillSample}
               >
                 Load sample
               </button>
               <button
-                className="px-3 py-1.5 rounded bg-red-500 text-white text-sm hover:bg-red-600"
+                className="px-3 py-1.5 rounded bg-rose-500 text-sm font-normal text-white hover:bg-rose-600"
                 onClick={handleClear}
               >
                 Clear
               </button>
             </div>
-            {message && (
-              <div className="mt-1 text-sm text-gray-700 text-center">
-                {message}
-              </div>
-            )}
           </div>
 
-          {/* Right: info panel*/}
+          {/* Right: info panel */}
           <div className="p-3 md:p-4 border rounded-lg bg-gray-50">
             <h3 className="font-medium mb-1">Result</h3>
             <p className="text-sm text-gray-700">
-              {isSolved
-                ? "Solved! Your original numbers are in black. Solver-filled numbers are in blue."
-                : "No solved grid yet — click Solve to see the solution in the main board."}
+              {message ||
+                (isSolved
+                  ? "Solved! Your original numbers are in black. Solver-filled numbers are in blue."
+                  : "Enter a puzzle or load the sample, then click Solve.")}
             </p>
 
             <hr className="my-3" />
@@ -258,10 +303,10 @@ export default function SudokuSolver() {
           </div>
         </div>
 
-        <div className="mt-4 text-xs text-gray-500">
-          Notes: this starter focuses on clarity. Future improvements: solver
-          explanations, step-by-step visualization, puzzle generator, difficulty
-          classifier, and unit tests.
+        <div className="mt-4 text-sm font-normal text-white">
+          Current version focuses on clarity. Future versions will include solver
+          explanations, step-by-step visualization, puzzle generator and difficulty
+          classifier.
         </div>
       </div>
     </div>
